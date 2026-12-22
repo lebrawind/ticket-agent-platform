@@ -1,11 +1,16 @@
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import create_app
+from app.services.task_service import TaskService
 
-client = TestClient(app)
 
+def test_health(tmp_path) -> None:
+    service = TaskService(
+        db_url=f"sqlite:///{tmp_path / 'agent.db'}",
+        checkpointer_path=str(tmp_path / "checkpoints.sqlite"),
+    )
+    client = TestClient(create_app(service))
 
-def test_health() -> None:
     response = client.get("/health")
 
     assert response.status_code == 200

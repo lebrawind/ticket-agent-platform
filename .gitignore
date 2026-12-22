@@ -16,7 +16,9 @@ build/
 !.env.example
 
 # Local data
+data/
 *.sqlite3
+*.db
 pgdata/
 redisdata/
 

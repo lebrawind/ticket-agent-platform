@@ -1,0 +1,122 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from app.services.task_service import TaskService
+
+
+@pytest.fixture
+def api(tmp_path):
+    service = TaskService(
+        db_url=f"sqlite:///{tmp_path / 'agent.db'}",
+        checkpointer_path=str(tmp_path / "checkpoints.sqlite"),
+    )
+    with TestClient(create_app(service)) as client:
+        yield client, service
+
+
+def test_refund_requires_approval_and_approve(api):
+    client, _ = api
+    response = client.post("/api/v1/after-sales", json={
+        "booking_id": "B1001",
+        "user_id": "U1",
+        "request_type": "REFUND",
+        "reason": "test refund",
+    })
+
+    assert response.status_code == 201
+    task = response.json()
+    assert task["status"] == "PENDING_APPROVAL"
+    assert task["approval_id"]
+
+    approvals = client.get("/api/v1/approvals", params={"status": "PENDING"}).json()
+    assert approvals["total"] == 1
+    assert approvals["items"][0]["id"] == task["approval_id"]
+
+    decided = client.post(
+        f"/api/v1/approvals/{task['approval_id']}/decide",
+        json={"action": "APPROVE", "operator": "admin"},
+    )
+    assert decided.status_code == 200
+    assert decided.json()["status"] == "DONE"
+
+    duplicate = client.post(
+        f"/api/v1/approvals/{task['approval_id']}/decide",
+        json={"action": "APPROVE"},
+    )
+    assert duplicate.status_code == 409
+
+    audit = client.get(f"/api/v1/after-sales/{task['id']}/audit").json()
+    transitions = [(entry["from_status"], entry["to_status"]) for entry in audit]
+    assert ("COLLECTING", "DECIDING") in transitions
+    assert ("DECIDING", "PENDING_APPROVAL") in transitions
+    assert ("PENDING_APPROVAL", "EXECUTING") in transitions
+    assert ("EXECUTING", "DONE") in transitions
+
+
+def test_low_risk_auto_completes(api):
+    client, _ = api
+    response = client.post("/api/v1/after-sales", json={
+        "booking_id": "B1002",
+        "user_id": "U2",
+        "request_type": "RESCHEDULE",
+        "reason": "change time",
+    })
+
+    assert response.status_code == 201
+    task = response.json()
+    assert task["status"] == "DONE"
+    assert task["approval_id"] is None
+
+    tasks = client.get("/api/v1/tasks", params={"status": "DONE"}).json()
+    assert tasks["total"] == 1
+    assert tasks["items"][0]["id"] == task["id"]
+
+
+def test_reject_and_modify_flow(api):
+    client, _ = api
+    first = client.post("/api/v1/after-sales", json={
+        "booking_id": "B1003", "user_id": "U3", "request_type": "REFUND", "reason": "r1",
+    }).json()
+    rejected = client.post(
+        f"/api/v1/approvals/{first['approval_id']}/decide",
+        json={"action": "REJECT", "operator": "admin"},
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == "MANUAL"
+
+    second = client.post("/api/v1/after-sales", json={
+        "booking_id": "B1004", "user_id": "U4", "request_type": "REFUND", "reason": "r2",
+    }).json()
+    override = {
+        "eligible": True,
+        "action": "REFUND_PARTIAL",
+        "refundAmount": 50,
+        "reason": "人工改为部分退款",
+        "confidence": 1.0,
+        "needHuman": False,
+    }
+    modified = client.post(
+        f"/api/v1/approvals/{second['approval_id']}/decide",
+        json={"action": "MODIFY", "decision": override, "operator": "admin"},
+    )
+    assert modified.status_code == 200
+    assert modified.json()["status"] == "DONE"
+    assert modified.json()["decision"]["action"] == "REFUND_PARTIAL"
+
+
+def test_recovery_across_service_restart(tmp_path):
+    db_url = f"sqlite:///{tmp_path / 'agent.db'}"
+    ckpt = str(tmp_path / "checkpoints.sqlite")
+    service1 = TaskService(db_url=db_url, checkpointer_path=ckpt)
+    task = service1.submit("B1005", "U5", "REFUND", "restart")
+
+    service2 = TaskService(db_url=db_url, checkpointer_path=ckpt)
+    summary = service2.recover()
+    assert summary["non_terminal"] == 1
+    assert summary["skipped"] == 1
+
+    loaded = service2.get_task(task["id"])
+    assert loaded["status"] == "PENDING_APPROVAL"
+    decided = service2.decide(task["approval_id"], "APPROVE")
+    assert decided["status"] == "DONE"

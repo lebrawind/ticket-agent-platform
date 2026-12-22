@@ -7,7 +7,8 @@ class Settings(BaseSettings):
     app_name: str = "ticket-agent-platform"
     app_version: str = "0.1.0"
 
-    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/ticket_agent"
+    database_url: str = "sqlite:///./data/agent.db"
+    checkpointer_path: str = "./data/checkpoints.sqlite"
     redis_url: str = "redis://localhost:6379/0"
 
     deepseek_api_key: str = ""
