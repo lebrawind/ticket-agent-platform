@@ -1,0 +1,18 @@
+[
+  {"id": 1, "query": "退票手续费怎么算", "expected_any": ["R001"], "qtype": "TERM"},
+  {"id": 2, "query": "开场前两小时退票扣多少", "expected_any": ["R001"], "qtype": "MIXED"},
+  {"id": 3, "query": "退票后钱多久到账", "expected_any": ["R002"], "qtype": "TERM"},
+  {"id": 4, "query": "改签要手续费吗", "expected_any": ["R003"], "qtype": "TERM"},
+  {"id": 5, "query": "已经用过的票还能退吗", "expected_any": ["R004"], "qtype": "MIXED"},
+  {"id": 6, "query": "儿童票多少钱", "expected_any": ["R005"], "qtype": "TERM"},
+  {"id": 7, "query": "学生票打几折", "expected_any": ["R005"], "qtype": "TERM"},
+  {"id": 8, "query": "下单后座位保留多久", "expected_any": ["R006"], "qtype": "TERM"},
+  {"id": 9, "query": "支付失败怎么办", "expected_any": ["R007"], "qtype": "TERM"},
+  {"id": 10, "query": "场次取消了怎么退款", "expected_any": ["R008"], "qtype": "MIXED"},
+  {"id": 11, "query": "发票怎么开", "expected_any": ["R009"], "qtype": "TERM"},
+  {"id": 12, "query": "退款后积分会退吗", "expected_any": ["R010"], "qtype": "MIXED"},
+  {"id": 13, "query": "入场要带什么证件", "expected_any": ["R011"], "qtype": "TERM"},
+  {"id": 14, "query": "VIP票退票手续费怎么算", "expected_any": ["R012"], "qtype": "MIXED"},
+  {"id": 15, "query": "套票可以部分退票吗", "expected_any": ["R012"], "qtype": "MIXED"},
+  {"id": 16, "query": "今天天气怎么样", "expected_any": [], "qtype": "NEGATIVE"}
+]

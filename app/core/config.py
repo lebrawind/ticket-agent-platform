@@ -14,6 +14,14 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     deepseek_model: str = "deepseek-chat"
+    agent_mode: str = "fake"  # fake | live
+
+    ticketing_base_url: str = ""
+    ticketing_service_token: str = ""
+
+    embedding_provider: str = "hash"  # hash | bge-m3
+    rag_top_k: int = 4
+    rag_min_sim: float = 0.1
 
 
 settings = Settings()

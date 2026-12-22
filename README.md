@@ -29,6 +29,17 @@ uvicorn app.main:app --reload
 | GET | `/api/v1/approvals?status=PENDING` | 待审批列表 |
 | POST | `/api/v1/approvals/{id}/decide` | 审批三态：`APPROVE` / `REJECT` / `MODIFY` |
 
+## Agent 工具环与 RAG
+
+- 工具：`query_booking`（订单/场次信息）、`query_policy`（退改签规则检索）；工具由任务 `booking_id` 闭包绑定，模型无法越权查其他订单。
+- 运行模式：`.env` 默认 `AGENT_MODE=fake`（离线假模型/假工具，测试用）；设为 `AGENT_MODE=live` 后接入 DeepSeek 工具调用。
+- 真实下游：设置了 `TICKETING_BASE_URL` 时调项目2 HTTP；否则用进程内 FakeTicketingClient。
+- RAG：12 条票务规则文档，向量 + 关键词混合召回，证据门控 + `[n]` 引用校验；`EMBEDDING_PROVIDER=bge-m3` 可切 BGE-M3（需安装 sentence-transformers）。
+
+```bash
+python eval/run_rag.py   # starter 16 题：HitRate@5 / MRR，写 eval/rag_report.md
+```
+
 ## 测试
 
 ```bash

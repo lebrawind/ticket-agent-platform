@@ -5,16 +5,20 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.agent.runtime import build_agent_deps, build_chat_model, build_rag_service
 from app.api.routes.after_sales import router as after_sales_router
 from app.core.config import settings
 from app.services.errors import ConflictError, NotFoundError
 from app.services.task_service import TaskService
 
 
-def create_app(task_service: TaskService | None = None) -> FastAPI:
+def create_app(task_service: TaskService | None = None, rag_service=None) -> FastAPI:
+    chat_model = build_chat_model(settings) if settings.agent_mode.lower() == "live" else None
+    rag = rag_service or build_rag_service(settings, chat_model=chat_model)
     service = task_service or TaskService(
         db_url=settings.database_url,
         checkpointer_path=settings.checkpointer_path,
+        deps=build_agent_deps(settings, rag),
     )
 
     @asynccontextmanager
@@ -27,6 +31,7 @@ def create_app(task_service: TaskService | None = None) -> FastAPI:
 
     app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
     app.state.task_service = service
+    app.state.rag_service = rag
     app.include_router(after_sales_router)
 
     @app.exception_handler(NotFoundError)
