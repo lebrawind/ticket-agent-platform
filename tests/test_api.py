@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.rag.service import RagService
 from app.services.task_service import TaskService
 
 
@@ -11,7 +12,7 @@ def api(tmp_path):
         db_url=f"sqlite:///{tmp_path / 'agent.db'}",
         checkpointer_path=str(tmp_path / "checkpoints.sqlite"),
     )
-    with TestClient(create_app(service)) as client:
+    with TestClient(create_app(service, rag_service=RagService())) as client:
         yield client, service
 
 
@@ -103,6 +104,36 @@ def test_reject_and_modify_flow(api):
     assert modified.status_code == 200
     assert modified.json()["status"] == "DONE"
     assert modified.json()["decision"]["action"] == "REFUND_PARTIAL"
+
+
+def test_ask_and_stream(api):
+    client, _ = api
+
+    result = client.post("/api/v1/ask", json={"question": "退票手续费怎么算"})
+    assert result.status_code == 200
+    body = result.json()
+    assert body["citation_valid"] is True
+    assert body["sources"][0]["doc_id"] == "R001"
+
+    with client.stream("POST", "/api/v1/ask/stream", json={"question": "退票手续费怎么算"}) as response:
+        assert response.status_code == 200
+        text = "".join(response.iter_text())
+    assert "event: retrieval" in text
+    assert "event: delta" in text
+    assert "event: done" in text
+
+
+def test_task_events_snapshot(api):
+    client, _ = api
+    task = client.post("/api/v1/after-sales", json={
+        "booking_id": "B1006", "user_id": "U6", "request_type": "REFUND", "reason": "events",
+    }).json()
+
+    with client.stream("GET", f"/api/v1/after-sales/{task['id']}/events?follow=false") as response:
+        assert response.status_code == 200
+        text = "".join(response.iter_text())
+    assert "event: task_event" in text
+    assert "status:PENDING_APPROVAL" in text
 
 
 def test_recovery_across_service_restart(tmp_path):

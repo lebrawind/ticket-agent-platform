@@ -28,6 +28,9 @@ uvicorn app.main:app --reload
 | GET | `/api/v1/after-sales/{id}/audit` | 状态审计轨迹 |
 | GET | `/api/v1/approvals?status=PENDING` | 待审批列表 |
 | POST | `/api/v1/approvals/{id}/decide` | 审批三态：`APPROVE` / `REJECT` / `MODIFY` |
+| POST/GET | `/api/v1/ask` | RAG 问答（带 sources / 引用校验 / 证据门控） |
+| POST | `/api/v1/ask/stream` | RAG SSE 流式回答（`retrieval` / `delta` / `done` / `error`） |
+| GET | `/api/v1/after-sales/{id}/events` | 任务事件 SSE（`Last-Event-ID` + `follow=false` 快照） |
 
 ## Agent 工具环与 RAG
 

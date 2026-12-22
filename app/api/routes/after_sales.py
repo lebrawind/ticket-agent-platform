@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, Request
+import asyncio
+import json
+import time
+
+from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi.responses import StreamingResponse
 
 from app.schemas import (
     ApprovalListOut,
@@ -48,6 +53,42 @@ def list_tasks(
 @router.get("/after-sales/{task_id}/audit", response_model=list[AuditOut])
 def audit(task_id: str, service: TaskService = Depends(get_task_service)) -> list[dict]:
     return service.audit(task_id)
+
+
+@router.get("/after-sales/{task_id}/events")
+async def task_events(
+    task_id: str,
+    last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
+    follow: bool = Query(default=True),
+    service: TaskService = Depends(get_task_service),
+):
+    await asyncio.to_thread(service.get_task, task_id)
+    after = int(last_event_id) if last_event_id and last_event_id.isdigit() else 0
+
+    async def gen():
+        nonlocal after
+        if not follow:
+            rows = await asyncio.to_thread(service.events, task_id, after)
+            for event in rows:
+                yield f"id: {event['id']}\nevent: task_event\ndata: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
+            return
+
+        last_heartbeat = time.monotonic()
+        while True:
+            rows = await asyncio.to_thread(service.events, task_id, after)
+            for event in rows:
+                after = event["id"]
+                yield f"id: {event['id']}\nevent: task_event\ndata: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
+            if not rows and time.monotonic() - last_heartbeat >= 15:
+                last_heartbeat = time.monotonic()
+                yield ": heartbeat\n\n"
+            await asyncio.sleep(1)
+
+    return StreamingResponse(
+        gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/approvals", response_model=ApprovalListOut)

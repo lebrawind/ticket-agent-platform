@@ -281,6 +281,22 @@ class TaskService:
                 })
             return {"items": items, "total": total, "page": page, "page_size": page_size}
 
+    def events(self, task_id: str, after_id: int = 0) -> list[dict]:
+        with self.Session() as session:
+            if session.get(Task, task_id) is None:
+                raise NotFoundError(f"task not found: {task_id}")
+            rows = session.execute(
+                select(TaskEvent)
+                .where(TaskEvent.task_id == task_id, TaskEvent.id > after_id)
+                .order_by(TaskEvent.id)
+            ).scalars().all()
+            return [{
+                "id": r.id,
+                "event_type": r.event_type,
+                "payload": _loads(r.payload_json) or {},
+                "created_at": r.created_at,
+            } for r in rows]
+
     def audit(self, task_id: str) -> list[dict]:
         with self.Session() as session:
             rows = session.execute(
