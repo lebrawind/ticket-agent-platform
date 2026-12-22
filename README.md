@@ -43,6 +43,18 @@ uvicorn app.main:app --reload
 python eval/run_rag.py   # starter 16 题：HitRate@5 / MRR，写 eval/rag_report.md
 ```
 
+## 前端工作台
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+打开 <http://localhost:5173>，Vite 会把 `/api` 代理到 `http://127.0.0.1:8000`。
+
+页面：售后任务列表、任务详情（决策/审计/任务事件 SSE）、待审批（通过/驳回/修改后通过）、规则问答（SSE 流式 + 引用来源）。
+
 ## 测试
 
 ```bash

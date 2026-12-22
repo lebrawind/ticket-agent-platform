@@ -22,6 +22,10 @@ data/
 pgdata/
 redisdata/
 
+# Frontend
+web/node_modules/
+web/dist/
+
 # IDE
 .idea/
 .vscode/

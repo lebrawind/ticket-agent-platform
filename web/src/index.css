@@ -1,0 +1,65 @@
+html, body, #root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body {
+  background: #f5f6f8;
+}
+
+.page {
+  padding: 24px;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 12px;
+  border-radius: 8px;
+  overflow: auto;
+}
+
+.chat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 55vh;
+  max-height: 65vh;
+  overflow: auto;
+  padding: 16px;
+  background: #fff;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  margin-bottom: 16px;
+}
+
+.chat-item {
+  max-width: 78%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  line-height: 1.65;
+}
+
+.chat-user {
+  align-self: flex-end;
+  background: #1677ff;
+  color: #fff;
+}
+
+.chat-assistant {
+  align-self: flex-start;
+  background: #f1f5f9;
+  color: #111827;
+}
+
+.event-row {
+  font-size: 12px;
+  padding: 4px 0;
+  border-bottom: 1px dashed #eee;
+}
