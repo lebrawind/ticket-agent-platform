@@ -11,6 +11,17 @@ interface MetricsSummary {
   approvals_rejected: number
 }
 
+interface DownstreamSummary {
+  available: boolean
+  reason?: string
+  summary?: {
+    bookings_paid?: number
+    refunds_count?: number
+    sessions_count?: number
+    outbox_failed?: number
+  }
+}
+
 const STATUS_COLORS: Record<string, string> = {
   RECEIVED: 'default',
   COLLECTING: 'processing',
@@ -27,6 +38,12 @@ export function DashboardPage() {
     queryKey: ['metrics-summary'],
     queryFn: () => apiGet<MetricsSummary>('/metrics/summary'),
     refetchInterval: 10000,
+  })
+  const downstream = useQuery({
+    queryKey: ['metrics-downstream'],
+    queryFn: () => apiGet<DownstreamSummary>('/metrics/downstream'),
+    refetchInterval: 10000,
+    retry: false,
   })
 
   const byStatus = Object.entries(data?.tasks_by_status ?? {}).sort((a, b) => b[1] - a[1])
@@ -87,14 +104,27 @@ export function DashboardPage() {
           </Row>
         </Card>
 
-        <Card title="下游系统">
-          <Typography.Paragraph>
-            项目2（票务交易后端）运营后台：
-            <Button type="link" href="http://127.0.0.1:5174" target="_blank">
-              http://127.0.0.1:5174
-            </Button>
-            （订单/退款/Outbox 明细在项目2 控制台查看）
-          </Typography.Paragraph>
+        <Card title="下游票务服务（项目2）">
+          {downstream.data?.available ? (
+            <Row gutter={16}>
+              <Col span={6}><Statistic title="已支付订单" value={downstream.data.summary?.bookings_paid ?? 0} /></Col>
+              <Col span={6}><Statistic title="退款单数" value={downstream.data.summary?.refunds_count ?? 0} /></Col>
+              <Col span={6}><Statistic title="场次总数" value={downstream.data.summary?.sessions_count ?? 0} /></Col>
+              <Col span={6}>
+                <Statistic
+                  title="Outbox 发送失败"
+                  value={downstream.data.summary?.outbox_failed ?? 0}
+                  valueStyle={{ color: (downstream.data.summary?.outbox_failed ?? 0) > 0 ? '#cf1322' : undefined }}
+                />
+              </Col>
+            </Row>
+          ) : (
+            <Typography.Text type="secondary">
+              下游不可用：{downstream.data?.reason ?? '加载中…'}（明细可在
+              <Button type="link" href="http://127.0.0.1:5174" target="_blank">项目2 运营后台</Button>
+              查看）
+            </Typography.Text>
+          )}
         </Card>
       </Space>
     </div>

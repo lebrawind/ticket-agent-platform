@@ -11,6 +11,10 @@ class TicketingClient(ABC):
     def get_booking(self, booking_id: str) -> dict[str, Any]:
         raise NotImplementedError
 
+    def get_admin_summary(self) -> dict[str, Any]:
+        """Optional ops hook: downstream summary counters (service-token auth)."""
+        raise NotImplementedError
+
     @abstractmethod
     def submit_refund(
         self,
@@ -99,6 +103,14 @@ class FakeTicketingClient(TicketingClient):
             "status": "SUCCESS",
         }
 
+    def get_admin_summary(self) -> dict[str, Any]:
+        return {
+            "bookings_paid": 1,
+            "refunds_count": 1,
+            "sessions_count": 2,
+            "outbox_failed": 0,
+        }
+
 
 class HttpTicketingClient(TicketingClient):
     """Real downstream client for project 2 (ticketing-backend)."""
@@ -153,4 +165,14 @@ class HttpTicketingClient(TicketingClient):
         )
         if response.status_code >= 400:
             return {"error": f"下游改签服务返回 {response.status_code}: {response.text[:200]}"}
+        return response.json()
+
+    def get_admin_summary(self) -> dict[str, Any]:
+        response = httpx.get(
+            f"{self.base_url}/api/v1/admin/summary",
+            headers=self._headers(),
+            timeout=self.timeout,
+        )
+        if response.status_code >= 400:
+            return {"error": f"下游管理接口返回 {response.status_code}: {response.text[:200]}"}
         return response.json()
