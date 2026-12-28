@@ -4,10 +4,11 @@ import asyncio
 import json
 import time
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.api.deps import get_current_user, require_roles
+from app.services.rate_limit import RateLimiter
 from app.schemas import (
     ApprovalListOut,
     AuditOut,
@@ -25,12 +26,19 @@ def get_task_service(request: Request) -> TaskService:
     return request.app.state.task_service
 
 
+def get_rate_limiter(request: Request) -> RateLimiter:
+    return request.app.state.rate_limiter
+
+
 @router.post("/after-sales", response_model=TaskOut, status_code=201)
 def submit(
     request: SubmitRequest,
     service: TaskService = Depends(get_task_service),
+    limiter: RateLimiter = Depends(get_rate_limiter),
     user: dict = Depends(get_current_user),
 ) -> dict:
+    if not limiter.allow(f"submit:{request.user_id}", limit=30, window_seconds=60):
+        raise HTTPException(status_code=429, detail="提交过于频繁，请稍后再试")
     return service.submit(
         booking_id=request.booking_id,
         user_id=request.user_id,
@@ -111,9 +119,12 @@ def decide(
     approval_id: str,
     request: DecideRequest,
     service: TaskService = Depends(get_task_service),
+    limiter: RateLimiter = Depends(get_rate_limiter),
     user: dict = Depends(get_current_user),
 ) -> dict:
     require_roles(user, {"ADMIN", "OPERATOR"})
+    if not limiter.allow(f"decide:{user.get('sub', 'anon')}", limit=60, window_seconds=60):
+        raise HTTPException(status_code=429, detail="审批操作过于频繁，请稍后再试")
     return service.decide(
         approval_id=approval_id,
         action=request.action,

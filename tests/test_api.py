@@ -183,6 +183,20 @@ def test_task_events_snapshot(api):
     assert "status:PENDING_APPROVAL" in text
 
 
+def test_submit_rate_limited(api):
+    client, _ = api
+    limiter = client.app.state.rate_limiter
+    for _ in range(30):
+        limiter.allow("submit:U9", limit=30, window_seconds=60)
+
+    response = client.post("/api/v1/after-sales", json={
+        "booking_id": "B1008", "user_id": "U9", "request_type": "REFUND", "reason": "flood",
+    })
+
+    assert response.status_code == 429
+    assert "频繁" in response.text
+
+
 def test_recovery_across_service_restart(tmp_path):
     db_url = f"sqlite:///{tmp_path / 'agent.db'}"
     ckpt = str(tmp_path / "checkpoints.sqlite")

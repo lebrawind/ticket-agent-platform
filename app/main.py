@@ -13,6 +13,7 @@ from app.api.routes.metrics import router as metrics_router
 from app.core.config import settings
 from app.services.auth_service import AuthService
 from app.services.errors import ConflictError, NotFoundError
+from app.services.rate_limit import RateLimiter
 from app.services.task_service import TaskService
 
 
@@ -29,6 +30,7 @@ def create_app(
         deps=build_agent_deps(settings, rag),
     )
     auth = auth_service or AuthService(db_url=settings.database_url)
+    limiter = RateLimiter(redis_url=settings.redis_url if settings.redis_url.startswith("redis") else None)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -42,6 +44,7 @@ def create_app(
     app.state.task_service = service
     app.state.rag_service = rag
     app.state.auth_service = auth
+    app.state.rate_limiter = limiter
     app.include_router(after_sales_router)
     app.include_router(auth_router)
     app.include_router(ask_router)
