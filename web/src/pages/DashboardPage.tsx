@@ -15,10 +15,10 @@ interface DownstreamSummary {
   available: boolean
   reason?: string
   summary?: {
-    bookings_paid?: number
-    refunds_count?: number
-    sessions_count?: number
-    outbox_failed?: number
+    bookingsPaid?: number
+    refundsCount?: number
+    sessionsCount?: number
+    outboxFailed?: number
   }
 }
 
@@ -107,14 +107,14 @@ export function DashboardPage() {
         <Card title="下游票务服务（项目2）">
           {downstream.data?.available ? (
             <Row gutter={16}>
-              <Col span={6}><Statistic title="已支付订单" value={downstream.data.summary?.bookings_paid ?? 0} /></Col>
-              <Col span={6}><Statistic title="退款单数" value={downstream.data.summary?.refunds_count ?? 0} /></Col>
-              <Col span={6}><Statistic title="场次总数" value={downstream.data.summary?.sessions_count ?? 0} /></Col>
+              <Col span={6}><Statistic title="已支付订单" value={downstream.data.summary?.bookingsPaid ?? 0} /></Col>
+              <Col span={6}><Statistic title="退款单数" value={downstream.data.summary?.refundsCount ?? 0} /></Col>
+              <Col span={6}><Statistic title="场次总数" value={downstream.data.summary?.sessionsCount ?? 0} /></Col>
               <Col span={6}>
                 <Statistic
                   title="Outbox 发送失败"
-                  value={downstream.data.summary?.outbox_failed ?? 0}
-                  valueStyle={{ color: (downstream.data.summary?.outbox_failed ?? 0) > 0 ? '#cf1322' : undefined }}
+                  value={downstream.data.summary?.outboxFailed ?? 0}
+                  valueStyle={{ color: (downstream.data.summary?.outboxFailed ?? 0) > 0 ? '#cf1322' : undefined }}
                 />
               </Col>
             </Row>
