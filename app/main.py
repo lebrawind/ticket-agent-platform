@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from app.agent.runtime import build_agent_deps, build_chat_model, build_rag_service
 from app.api.routes.after_sales import router as after_sales_router
 from app.api.routes.ask import router as ask_router
+from app.api.routes.metrics import router as metrics_router
 from app.core.config import settings
 from app.services.errors import ConflictError, NotFoundError
 from app.services.task_service import TaskService
@@ -35,6 +36,7 @@ def create_app(task_service: TaskService | None = None, rag_service=None) -> Fas
     app.state.rag_service = rag
     app.include_router(after_sales_router)
     app.include_router(ask_router)
+    app.include_router(metrics_router)
 
     @app.exception_handler(NotFoundError)
     async def not_found_handler(request: Request, exc: NotFoundError):

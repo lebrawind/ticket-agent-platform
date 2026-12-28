@@ -16,6 +16,7 @@ class AgentState(TypedDict, total=False):
     decision: dict[str, Any] | None
     risk_reason: str | None
     approval_status: str | None
+    approval_id: str | None
     approval_override: dict[str, Any] | None
     execution_result: dict[str, Any] | None
     final_status: str | None

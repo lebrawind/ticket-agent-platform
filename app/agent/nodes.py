@@ -132,7 +132,11 @@ def make_nodes(deps: AgentDeps) -> dict[str, Callable[[AgentState], dict[str, An
                 override = Decision.model_validate(override).to_dict()
             except Exception:
                 return {"approval_status": "REJECT", "error": "invalid approval override"}
-        return {"approval_status": action, "approval_override": override}
+        return {
+            "approval_status": action,
+            "approval_id": resume.get("approval_id"),
+            "approval_override": override,
+        }
 
     def execute(state: AgentState) -> dict[str, Any]:
         if state.get("approval_status") in {"REJECT", "EXPIRED"}:

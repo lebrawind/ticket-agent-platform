@@ -12,7 +12,14 @@ class TicketingClient(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def submit_refund(self, booking_id: str, amount: float, reason: str, idempotency_key: str) -> dict[str, Any]:
+    def submit_refund(
+        self,
+        booking_id: str,
+        amount: float,
+        reason: str,
+        idempotency_key: str,
+        approval_id: str | None = None,
+    ) -> dict[str, Any]:
         raise NotImplementedError
 
     @abstractmethod
@@ -65,13 +72,21 @@ class FakeTicketingClient(TicketingClient):
             return {"error": f"未找到订单：{booking_id}"}
         return dict(booking)
 
-    def submit_refund(self, booking_id: str, amount: float, reason: str, idempotency_key: str) -> dict[str, Any]:
+    def submit_refund(
+        self,
+        booking_id: str,
+        amount: float,
+        reason: str,
+        idempotency_key: str,
+        approval_id: str | None = None,
+    ) -> dict[str, Any]:
         return {
             "refund_id": f"fake-refund-{booking_id}",
             "booking_id": booking_id,
             "amount": amount,
             "reason": reason,
             "idempotency_key": idempotency_key,
+            "approval_id": approval_id,
             "status": "SUCCESS",
         }
 
@@ -111,10 +126,17 @@ class HttpTicketingClient(TicketingClient):
             return {"error": f"下游订单服务返回 {response.status_code}: {response.text[:200]}"}
         return response.json()
 
-    def submit_refund(self, booking_id: str, amount: float, reason: str, idempotency_key: str) -> dict[str, Any]:
+    def submit_refund(
+        self,
+        booking_id: str,
+        amount: float,
+        reason: str,
+        idempotency_key: str,
+        approval_id: str | None = None,
+    ) -> dict[str, Any]:
         response = httpx.post(
             f"{self.base_url}/api/v1/bookings/{booking_id}/refund",
-            json={"amount": amount, "reason": reason},
+            json={"amount": amount, "reason": reason, "approvalId": approval_id},
             headers=self._headers(idempotency_key),
             timeout=self.timeout,
         )

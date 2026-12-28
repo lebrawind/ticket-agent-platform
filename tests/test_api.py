@@ -106,6 +106,18 @@ def test_reject_and_modify_flow(api):
     assert modified.json()["decision"]["action"] == "REFUND_PARTIAL"
 
 
+def test_metrics_summary(api):
+    client, _ = api
+    client.post("/api/v1/after-sales", json={
+        "booking_id": "B1007", "user_id": "U7", "request_type": "REFUND", "reason": "metrics",
+    })
+
+    summary = client.get("/api/v1/metrics/summary").json()
+    assert summary["tasks_total"] >= 1
+    assert summary["tasks_by_status"].get("PENDING_APPROVAL", 0) >= 1
+    assert summary["approvals_pending"] >= 1
+
+
 def test_ask_and_stream(api):
     client, _ = api
 

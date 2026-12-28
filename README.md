@@ -31,6 +31,7 @@ uvicorn app.main:app --reload
 | POST/GET | `/api/v1/ask` | RAG 问答（带 sources / 引用校验 / 证据门控） |
 | POST | `/api/v1/ask/stream` | RAG SSE 流式回答（`retrieval` / `delta` / `done` / `error`） |
 | GET | `/api/v1/after-sales/{id}/events` | 任务事件 SSE（`Last-Event-ID` + `follow=false` 快照） |
+| GET | `/api/v1/metrics/summary` | 任务/审批漏斗计数（工作台 Dashboard 用） |
 
 ## Agent 工具环与 RAG
 

@@ -197,7 +197,7 @@ class TaskService:
             session.commit()
             task_id = task.id
 
-        resume_payload = {"action": action}
+        resume_payload = {"action": action, "approval_id": approval_id}
         if action == "MODIFY":
             resume_payload["decision"] = decision_override
         result = self.graph.invoke(Command(resume=resume_payload), thread_config(task_id))
@@ -312,6 +312,33 @@ class TaskService:
                 "detail": r.detail,
                 "created_at": r.created_at,
             } for r in rows]
+
+    # ---------- metrics ----------
+
+    def metrics_summary(self) -> dict:
+        with self.Session() as session:
+            total = session.execute(select(func.count()).select_from(Task)).scalar_one()
+            status_rows = session.execute(
+                select(Task.status, func.count()).group_by(Task.status)
+            ).all()
+            approvals_total = session.execute(select(func.count()).select_from(Approval)).scalar_one()
+            approvals_pending = session.execute(
+                select(func.count()).select_from(Approval).where(Approval.status == "PENDING")
+            ).scalar_one()
+            approvals_approved = session.execute(
+                select(func.count()).select_from(Approval).where(Approval.status == "APPROVED")
+            ).scalar_one()
+            approvals_rejected = session.execute(
+                select(func.count()).select_from(Approval).where(Approval.status == "REJECTED")
+            ).scalar_one()
+        return {
+            "tasks_total": total,
+            "tasks_by_status": {status: count for status, count in status_rows},
+            "approvals_total": approvals_total,
+            "approvals_pending": approvals_pending,
+            "approvals_approved": approvals_approved,
+            "approvals_rejected": approvals_rejected,
+        }
 
     # ---------- recovery ----------
 

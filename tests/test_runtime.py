@@ -68,6 +68,7 @@ def test_live_executor_calls_client_and_uses_idempotency_key():
     result = executor({
         "task_id": "task-1",
         "booking_id": "B1001",
+        "approval_id": "approval-9",
         "decision": {
             "eligible": True,
             "action": "REFUND_FULL",
@@ -80,3 +81,4 @@ def test_live_executor_calls_client_and_uses_idempotency_key():
 
     assert result["execution_result"]["status"] == "ok"
     assert result["execution_result"]["idempotency_key"] == "task-1"
+    assert result["execution_result"]["approval_id"] == "approval-9"

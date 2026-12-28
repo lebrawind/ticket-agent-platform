@@ -200,6 +200,7 @@ def make_live_executor(client: TicketingClient):
                 decision.refund_amount,
                 decision.reason,
                 state.get("task_id", ""),
+                state.get("approval_id"),
             )
         if isinstance(result, dict) and result.get("error"):
             return {"execution_result": {"status": "error", "message": result["error"]}}
