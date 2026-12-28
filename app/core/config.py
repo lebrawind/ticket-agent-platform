@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     deepseek_model: str = "deepseek-chat"
     agent_mode: str = "fake"  # fake | live
 
+    auth_secret: str = "dev-secret-change-me"
+    token_ttl_seconds: int = 8 * 3600
+    admin_email: str = "admin@local"
+    admin_password: str = "admin123"
+
     ticketing_base_url: str = ""
     ticketing_service_token: str = ""
 

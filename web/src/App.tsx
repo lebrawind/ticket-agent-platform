@@ -1,9 +1,11 @@
-import { Layout, Menu, Typography } from 'antd'
+import { Layout, Menu, Button, Typography } from 'antd'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { AskPage } from './pages/AskPage'
+import { LoginPage } from './pages/LoginPage'
 import { TaskDetailPage } from './pages/TaskDetailPage'
 import { TaskListPage } from './pages/TaskListPage'
+import { clearToken, getToken } from './api/client'
 
 const { Header, Sider, Content } = Layout
 
@@ -16,11 +18,22 @@ const menuItems = [
 export function App() {
   const navigate = useNavigate()
   const location = useLocation()
+  const authenticated = Boolean(getToken())
+
+  if (!authenticated && location.pathname !== '/login') {
+    return <Navigate to="/login" replace />
+  }
+
   const selected = location.pathname.startsWith('/approvals')
     ? '/approvals'
     : location.pathname.startsWith('/ask')
       ? '/ask'
       : '/tasks'
+
+  const logout = () => {
+    clearToken()
+    navigate('/login', { replace: true })
+  }
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -37,11 +50,13 @@ export function App() {
         />
       </Sider>
       <Layout>
-        <Header style={{ background: '#fff', padding: '0 24px', display: 'flex', alignItems: 'center' }}>
+        <Header style={{ background: '#fff', padding: '0 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Typography.Title level={4} style={{ margin: 0 }}>售后运营工作台</Typography.Title>
+          <Button onClick={logout}>退出登录</Button>
         </Header>
         <Content>
           <Routes>
+            <Route path="/login" element={<LoginPage />} />
             <Route path="/" element={<Navigate to="/tasks" replace />} />
             <Route path="/tasks" element={<TaskListPage />} />
             <Route path="/tasks/:taskId" element={<TaskDetailPage />} />

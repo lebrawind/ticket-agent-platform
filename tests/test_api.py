@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import settings
 from app.main import create_app
 from app.rag.service import RagService
 from app.services.task_service import TaskService
@@ -13,6 +14,12 @@ def api(tmp_path):
         checkpointer_path=str(tmp_path / "checkpoints.sqlite"),
     )
     with TestClient(create_app(service, rag_service=RagService())) as client:
+        login = client.post("/api/v1/auth/login", json={
+            "email": settings.admin_email,
+            "password": settings.admin_password,
+        })
+        assert login.status_code == 200, login.text
+        client.headers.update({"Authorization": f"Bearer {login.json()['token']}"})
         yield client, service
 
 
@@ -104,6 +111,34 @@ def test_reject_and_modify_flow(api):
     assert modified.status_code == 200
     assert modified.json()["status"] == "DONE"
     assert modified.json()["decision"]["action"] == "REFUND_PARTIAL"
+
+
+def test_submit_and_decide_require_auth(tmp_path):
+    service = TaskService(
+        db_url=f"sqlite:///{tmp_path / 'agent.db'}",
+        checkpointer_path=str(tmp_path / "checkpoints.sqlite"),
+    )
+    with TestClient(create_app(service, rag_service=RagService())) as client:
+        submit = client.post("/api/v1/after-sales", json={
+            "booking_id": "B1", "user_id": "U1", "request_type": "REFUND", "reason": "x",
+        })
+        assert submit.status_code == 401
+
+        login = client.post("/api/v1/auth/login", json={
+            "email": settings.admin_email, "password": settings.admin_password,
+        })
+        assert login.status_code == 200
+        client.headers.update({"Authorization": f"Bearer {login.json()['token']}"})
+
+        submit = client.post("/api/v1/after-sales", json={
+            "booking_id": "B1", "user_id": "U1", "request_type": "REFUND", "reason": "x",
+        })
+        assert submit.status_code == 201
+        decide = client.post(
+            f"/api/v1/approvals/{submit.json()['approval_id']}/decide",
+            json={"action": "APPROVE"},
+        )
+        assert decide.status_code == 200
 
 
 def test_metrics_summary(api):

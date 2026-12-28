@@ -32,13 +32,24 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/ticket_agent
       REDIS_URL: redis://redis:6379/0
+      CHECKPOINTER_PATH: /app/data/checkpoints.sqlite
     ports:
       - "8000:8000"
+    volumes:
+      - appdata:/app/data
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
 
+  web:
+    build: ./web
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+
 volumes:
   pgdata:
+  appdata:

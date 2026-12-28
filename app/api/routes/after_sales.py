@@ -7,6 +7,7 @@ import time
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import StreamingResponse
 
+from app.api.deps import get_current_user, require_roles
 from app.schemas import (
     ApprovalListOut,
     AuditOut,
@@ -25,7 +26,11 @@ def get_task_service(request: Request) -> TaskService:
 
 
 @router.post("/after-sales", response_model=TaskOut, status_code=201)
-def submit(request: SubmitRequest, service: TaskService = Depends(get_task_service)) -> dict:
+def submit(
+    request: SubmitRequest,
+    service: TaskService = Depends(get_task_service),
+    user: dict = Depends(get_current_user),
+) -> dict:
     return service.submit(
         booking_id=request.booking_id,
         user_id=request.user_id,
@@ -106,7 +111,9 @@ def decide(
     approval_id: str,
     request: DecideRequest,
     service: TaskService = Depends(get_task_service),
+    user: dict = Depends(get_current_user),
 ) -> dict:
+    require_roles(user, {"ADMIN", "OPERATOR"})
     return service.decide(
         approval_id=approval_id,
         action=request.action,
