@@ -2,6 +2,7 @@ import { Layout, Menu, Button, Typography } from 'antd'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { AskPage } from './pages/AskPage'
+import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { TaskDetailPage } from './pages/TaskDetailPage'
 import { TaskListPage } from './pages/TaskListPage'
@@ -10,6 +11,7 @@ import { clearToken, getToken } from './api/client'
 const { Header, Sider, Content } = Layout
 
 const menuItems = [
+  { key: '/dashboard', label: '概览' },
   { key: '/tasks', label: '售后任务' },
   { key: '/approvals', label: '待审批' },
   { key: '/ask', label: '规则问答' },
@@ -28,7 +30,9 @@ export function App() {
     ? '/approvals'
     : location.pathname.startsWith('/ask')
       ? '/ask'
-      : '/tasks'
+      : location.pathname.startsWith('/dashboard')
+        ? '/dashboard'
+        : '/tasks'
 
   const logout = () => {
     clearToken()
@@ -57,7 +61,8 @@ export function App() {
         <Content>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/" element={<Navigate to="/tasks" replace />} />
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/tasks" element={<TaskListPage />} />
             <Route path="/tasks/:taskId" element={<TaskDetailPage />} />
             <Route path="/approvals" element={<ApprovalsPage />} />
