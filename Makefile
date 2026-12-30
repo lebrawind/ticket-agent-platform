@@ -1,4 +1,4 @@
-.PHONY: up down test lint format run
+.PHONY: up down test lint format run attack eval
 
 up:
 	docker compose up -d postgres redis
@@ -17,3 +17,10 @@ lint:
 
 format:
 	ruff format app tests
+
+attack:
+	python eval/attack_suite.py
+
+eval:
+	python eval/run_rag.py
+	python eval/run_decision.py

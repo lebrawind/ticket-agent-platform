@@ -21,6 +21,8 @@ jobs:
           DATABASE_URL: sqlite:///./data/agent.db
           CHECKPOINTER_PATH: ./data/checkpoints.sqlite
         run: pytest
+      - name: Attack suite (hostile model, naive downstream) must report 0 breached
+        run: python eval/attack_suite.py
 
   web-build:
     runs-on: ubuntu-latest
