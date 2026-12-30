@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Card, Descriptions, Empty, List, Space, Table, Tag, Typography } from 'antd'
 import { useParams } from 'react-router-dom'
-import { apiGet } from '../api/client'
+import { apiGet, streamSse } from '../api/client'
 import type { AuditEntry, Task, TaskEvent } from '../api/types'
 import { StatusTag } from '../components/StatusTag'
 
@@ -23,23 +23,19 @@ export function TaskDetailPage() {
 
   useEffect(() => {
     if (!taskId) return
-    const source = new EventSource(`/api/v1/after-sales/${taskId}/events?follow=true`)
-    const handler = (event: MessageEvent) => {
-      try {
-        const parsed = JSON.parse(event.data) as TaskEvent
-        setEvents((current) => {
-          if (current.some((item) => item.id === parsed.id)) return current
-          return [...current, parsed]
-        })
-      } catch {
-        // ignore malformed event
-      }
-    }
-    source.addEventListener('task_event', handler as EventListener)
-    return () => {
-      source.removeEventListener('task_event', handler as EventListener)
-      source.close()
-    }
+    const controller = new AbortController()
+    streamSse(
+      `/after-sales/${taskId}/events?follow=true`,
+      { signal: controller.signal },
+      (event) => {
+        if (event.event !== 'task_event') return
+        const parsed = event.data as unknown as TaskEvent
+        setEvents((current) => (current.some((item) => item.id === parsed.id) ? current : [...current, parsed]))
+      },
+    ).catch(() => {
+      // aborted on unmount, or the stream dropped; the page still shows what it has
+    })
+    return () => controller.abort()
   }, [taskId])
 
   const task = taskQuery.data
@@ -59,11 +55,29 @@ export function TaskDetailPage() {
               <Descriptions.Item label="售后类型">{task.request_type}</Descriptions.Item>
               <Descriptions.Item label="状态"><StatusTag status={task.status} /></Descriptions.Item>
               <Descriptions.Item label="风险原因" span={2}>{task.risk_reason ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="护栏告警" span={2}>
+                {(task.flags ?? []).length === 0
+                  ? '—'
+                  : (task.flags ?? []).map((flag) => <Tag color="red" key={flag}>{flag}</Tag>)}
+              </Descriptions.Item>
+              <Descriptions.Item label="规则报价">
+                {task.quote?.refundable
+                  ? `可退 ${task.quote.refund_amount}（手续费 ${task.quote.fee_amount}）`
+                  : task.quote?.refund_reason || task.quote?.error || '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label="模型用量">
+                {task.usage?.llm?.calls
+                  ? `${task.usage.llm.calls} 次调用 · ${task.usage.llm.input_tokens}/${task.usage.llm.output_tokens} tokens · 工具 ${task.usage.tools?.steps ?? 0} 次`
+                  : '—'}
+              </Descriptions.Item>
               <Descriptions.Item label="审批单">{task.approval_id ?? '—'}</Descriptions.Item>
               <Descriptions.Item label="traceId">{task.trace_id}</Descriptions.Item>
               <Descriptions.Item label="用户原因" span={2}>{task.reason}</Descriptions.Item>
-              <Descriptions.Item label="决策 JSON" span={2}>
+              <Descriptions.Item label="生效决策（经规则校验）" span={2}>
                 <pre className="mono">{JSON.stringify(task.decision ?? {}, null, 2)}</pre>
+              </Descriptions.Item>
+              <Descriptions.Item label="模型原始提议" span={2}>
+                <pre className="mono">{JSON.stringify(task.model_decision ?? {}, null, 2)}</pre>
               </Descriptions.Item>
             </Descriptions>
           ) : (

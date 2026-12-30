@@ -37,7 +37,7 @@ export function ApprovalsPage() {
       const decision = JSON.parse(modifyText) as Record<string, unknown>
       decide.mutate({
         id: modifyTarget.id,
-        body: { action: 'MODIFY', decision, operator: 'WEB_ADMIN' },
+        body: { action: 'MODIFY', decision },
       })
       setModifyTarget(null)
     } catch {
@@ -54,7 +54,7 @@ export function ApprovalsPage() {
         }
       >
         <Typography.Paragraph type="secondary">
-          高风险任务在此人工把关。通过会继续执行；驳回转人工；修改后通过会按新决策执行。
+          退款一律在此人工把关，金额以“规则金额”为准（模型填的数字不会被执行）。通过会继续执行；驳回转人工；修改后通过会按新决策执行。
         </Typography.Paragraph>
         <Table
           rowKey="id"
@@ -83,19 +83,37 @@ export function ApprovalsPage() {
               ),
             },
             {
+              title: '规则金额',
+              width: 150,
+              render: (_, record) =>
+                record.quote?.refundable
+                  ? <Typography.Text strong>{record.quote.refund_amount}（手续费 {record.quote.fee_amount}）</Typography.Text>
+                  : <Typography.Text type="secondary">{record.quote?.refund_reason || '—'}</Typography.Text>,
+            },
+            {
+              title: '为什么要人工',
+              render: (_, record) => (
+                <Space direction="vertical" size={0}>
+                  <Typography.Text>{record.risk_reason ?? ''}</Typography.Text>
+                  <span>{(record.flags ?? []).map((flag) => <Tag color="red" key={flag}>{flag}</Tag>)}</span>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>用户原因：{record.reason}</Typography.Text>
+                </Space>
+              ),
+            },
+            {
               title: '操作',
               width: 220,
               render: (_, record) => (
                 <Space>
                   <Popconfirm
                     title="确认通过该审批？"
-                    onConfirm={() => decide.mutate({ id: record.id, body: { action: 'APPROVE', operator: 'WEB_ADMIN' } })}
+                    onConfirm={() => decide.mutate({ id: record.id, body: { action: 'APPROVE' } })}
                   >
                     <Button type="primary" size="small" loading={decide.isPending}>通过</Button>
                   </Popconfirm>
                   <Popconfirm
                     title="确认驳回并转人工？"
-                    onConfirm={() => decide.mutate({ id: record.id, body: { action: 'REJECT', operator: 'WEB_ADMIN' } })}
+                    onConfirm={() => decide.mutate({ id: record.id, body: { action: 'REJECT' } })}
                   >
                     <Button danger size="small">驳回</Button>
                   </Popconfirm>
@@ -116,7 +134,7 @@ export function ApprovalsPage() {
         width={720}
       >
         <Typography.Paragraph type="secondary">
-          修改后的 JSON 会作为 override 交给项目1 的 execute 节点执行。
+          修改后的决策会先过规则校验再执行：退款金额不能超过规则可退金额，动作不能偏离申请类型。
         </Typography.Paragraph>
         <Input.TextArea
           rows={14}

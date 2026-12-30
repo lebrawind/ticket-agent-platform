@@ -53,6 +53,48 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   return response.json() as Promise<T>
 }
 
+export function authHeaders(): Record<string, string> {
+  const token = localStorage.getItem(TOKEN_KEY)
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+/**
+ * Read a server-sent event stream with fetch instead of EventSource, because
+ * EventSource cannot send the Authorization header the API requires.
+ */
+export async function streamSse(
+  path: string,
+  init: RequestInit,
+  onEvent: (event: SseEvent) => void,
+): Promise<void> {
+  const response = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: { ...(init.headers as Record<string, string> | undefined), ...authHeaders() },
+  })
+  if (response.status === 401) {
+    clearToken()
+    window.location.href = '/login'
+    return
+  }
+  if (!response.ok || !response.body) {
+    throw new Error(await parseError(response))
+  }
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const frames = buffer.split('\n\n')
+    buffer = frames.pop() ?? ''
+    for (const frame of frames) {
+      const parsed = parseSseFrame(frame)
+      if (parsed) onEvent(parsed)
+    }
+  }
+}
+
 export interface SseEvent {
   event: string
   data: Record<string, unknown>

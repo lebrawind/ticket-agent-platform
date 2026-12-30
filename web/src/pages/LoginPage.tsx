@@ -38,12 +38,12 @@ export function LoginPage() {
         <Space direction="vertical" style={{ width: '100%' }} size={12}>
           {error && <Alert type="error" showIcon message={error} />}
           <Input placeholder="邮箱（默认 admin@local）" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <Input.Password placeholder="密码（默认 admin123）" value={password} onChange={(e) => setPassword(e.target.value)} onPressEnter={() => void login()} />
+          <Input.Password placeholder="密码" value={password} onChange={(e) => setPassword(e.target.value)} onPressEnter={() => void login()} />
           <Button type="primary" block loading={loading} onClick={() => void login()}>
             登录
           </Button>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            本地默认账号 admin@local / admin123，角色 ADMIN；OPERATOR 可审批，VIEWER 只读。
+            管理员密码取自后端的 ADMIN_PASSWORD；未配置时，首次启动会在后端日志里打印一次随机初始密码。ADMIN / OPERATOR 可提交和审批，VIEWER 只读。
           </Typography.Text>
         </Space>
       </Card>

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Alert, Button, Card, Input, Space, Tag, Typography } from 'antd'
-import { parseSseFrame } from '../api/client'
+import { authHeaders, parseSseFrame } from '../api/client'
 import type { SourceRef } from '../api/types'
 
 interface ChatMessage {
@@ -57,7 +57,7 @@ export function AskPage() {
     try {
       const response = await fetch('/api/v1/ask/stream', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ question: q }),
       })
       if (!response.ok || !response.body) {
