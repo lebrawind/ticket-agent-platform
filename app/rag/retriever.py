@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.rag.documents import Document, SEED_DOCUMENTS
+from app.rag.documents import SEED_DOCUMENTS, Document
 from app.rag.embeddings import Embedder, HashingEmbedder, cosine
 
 

@@ -25,7 +25,8 @@ ALLOWED: dict[TaskStatus, set[TaskStatus]] = {
         TaskStatus.REJECTED,
         TaskStatus.MANUAL,
     },
-    TaskStatus.PENDING_APPROVAL: {TaskStatus.EXECUTING, TaskStatus.MANUAL},
+    # REJECTED here = an approver confirmed the agent's proposal to refuse.
+    TaskStatus.PENDING_APPROVAL: {TaskStatus.EXECUTING, TaskStatus.MANUAL, TaskStatus.REJECTED},
     TaskStatus.EXECUTING: {TaskStatus.DONE, TaskStatus.MANUAL},
     TaskStatus.DONE: set(),
     TaskStatus.REJECTED: set(),

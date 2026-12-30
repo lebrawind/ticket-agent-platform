@@ -8,7 +8,6 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.api.deps import get_current_user, require_roles
-from app.services.rate_limit import RateLimiter
 from app.schemas import (
     ApprovalListOut,
     AuditOut,
@@ -17,9 +16,11 @@ from app.schemas import (
     TaskListOut,
     TaskOut,
 )
+from app.services.rate_limit import RateLimiter
 from app.services.task_service import TaskService
 
-router = APIRouter(prefix="/api/v1")
+# Every route here needs a valid token; write operations additionally need a role.
+router = APIRouter(prefix="/api/v1", dependencies=[Depends(get_current_user)])
 
 
 def get_task_service(request: Request) -> TaskService:
@@ -37,6 +38,7 @@ def submit(
     limiter: RateLimiter = Depends(get_rate_limiter),
     user: dict = Depends(get_current_user),
 ) -> dict:
+    require_roles(user, {"ADMIN", "OPERATOR"})
     if not limiter.allow(f"submit:{request.user_id}", limit=30, window_seconds=60):
         raise HTTPException(status_code=429, detail="提交过于频繁，请稍后再试")
     return service.submit(
@@ -45,6 +47,8 @@ def submit(
         request_type=request.request_type,
         reason=request.reason,
         trace_id=request.trace_id,
+        target_session_id=request.target_session_id,
+        submitted_by=user.get("sub", "unknown"),
     )
 
 
@@ -129,6 +133,6 @@ def decide(
         approval_id=approval_id,
         action=request.action,
         decision_override=request.decision,
-        operator=request.operator,
+        operator=user.get("sub", "unknown"),  # from the token, never from the request body
         comment=request.comment,
     )

@@ -10,10 +10,14 @@ class AgentState(TypedDict, total=False):
     user_id: str
     request_type: str
     reason: str
+    target_session_id: str | None
     trace_id: str
     messages: Annotated[list[AnyMessage], add_messages]
     collected: dict[str, Any]
-    decision: dict[str, Any] | None
+    quote: dict[str, Any] | None
+    model_decision: dict[str, Any] | None  # raw model proposal, kept for audit and evals
+    decision: dict[str, Any] | None  # after policy.enforce: what the system will act on
+    flags: list[str]
     risk_reason: str | None
     approval_status: str | None
     approval_id: str | None
@@ -21,3 +25,4 @@ class AgentState(TypedDict, total=False):
     execution_result: dict[str, Any] | None
     final_status: str | None
     tool_stats: dict[str, int]
+    llm_usage: dict[str, Any]

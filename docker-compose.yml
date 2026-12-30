@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: postgres:16-alpine
     environment:
       POSTGRES_DB: ticket_agent
       POSTGRES_USER: postgres
@@ -30,6 +30,8 @@ services:
     env_file:
       - .env
     environment:
+      # Task/approval/audit tables go to Postgres; LangGraph checkpoints stay in a SQLite
+      # file on the appdata volume, so run a single api replica.
       DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/ticket_agent
       REDIS_URL: redis://redis:6379/0
       CHECKPOINTER_PATH: /app/data/checkpoints.sqlite

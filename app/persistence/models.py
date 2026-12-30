@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, Text
+from sqlalchemy import DateTime, Integer, String, Text, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -23,6 +23,9 @@ class Task(Base):
     risk_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     approval_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     trace_id: Mapped[str] = mapped_column(String(64), default="")
+    target_session_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # quote / model proposal / guard flags / tool + LLM usage for this run
+    meta_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -76,3 +79,21 @@ class TaskEvent(Base):
     event_type: Mapped[str] = mapped_column(String(64))
     payload_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+# Nullable columns added after the first release. `create_all` never alters an existing
+# table, so databases created by an older version get these added on startup.
+_ADDED_COLUMNS = {
+    "after_sale_task": {"target_session_id": "VARCHAR(64)", "meta_json": "TEXT"},
+}
+
+
+def ensure_schema(engine) -> None:
+    Base.metadata.create_all(engine)
+    inspector = inspect(engine)
+    with engine.begin() as conn:
+        for table, columns in _ADDED_COLUMNS.items():
+            existing = {col["name"] for col in inspector.get_columns(table)}
+            for name, ddl in columns.items():
+                if name not in existing:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))

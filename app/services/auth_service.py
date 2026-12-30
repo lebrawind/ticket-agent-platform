@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import secrets
 from datetime import datetime
 from pathlib import Path
 
@@ -9,6 +11,8 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
 from app.core.security import create_token, hash_password, verify_password
 from app.persistence.models import Base, User
+
+logger = logging.getLogger(__name__)
 
 
 class AuthService:
@@ -29,9 +33,17 @@ class AuthService:
             ).scalar_one_or_none()
             if existing is not None:
                 return
+            password = settings.admin_password
+            if not password:
+                # No default password in the repo: generate one and show it exactly once.
+                password = secrets.token_urlsafe(12)
+                logger.warning(
+                    "[auth] ADMIN_PASSWORD 未配置，已为 %s 生成随机初始密码：%s（只显示这一次）",
+                    settings.admin_email, password,
+                )
             session.add(User(
                 email=settings.admin_email,
-                password_hash=hash_password(settings.admin_password),
+                password_hash=hash_password(password),
                 role="ADMIN",
                 created_at=datetime.utcnow(),
             ))

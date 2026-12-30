@@ -12,6 +12,7 @@ def _initial(task_id: str, request_type: str = "REFUND") -> dict:
         "user_id": "U1",
         "request_type": request_type,
         "reason": "test",
+        "target_session_id": "2" if request_type == "RESCHEDULE" else None,
     }
 
 

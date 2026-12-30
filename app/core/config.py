@@ -5,7 +5,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_name: str = "ticket-agent-platform"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
 
     database_url: str = "sqlite:///./data/agent.db"
     checkpointer_path: str = "./data/checkpoints.sqlite"
@@ -16,13 +16,18 @@ class Settings(BaseSettings):
     deepseek_model: str = "deepseek-chat"
     agent_mode: str = "fake"  # fake | live
 
-    auth_secret: str = "dev-secret-change-me"
+    # No secrets ship with the repo. Empty AUTH_SECRET -> a random per-process key
+    # (tokens die on restart); empty ADMIN_PASSWORD -> a random password is generated
+    # and logged once when the first admin is seeded.
+    auth_secret: str = ""
     token_ttl_seconds: int = 8 * 3600
     admin_email: str = "admin@local"
-    admin_password: str = "admin123"
+    admin_password: str = ""
 
     ticketing_base_url: str = ""
     ticketing_service_token: str = ""
+
+    approval_ttl_hours: int = 24
 
     embedding_provider: str = "hash"  # hash | bge-m3
     rag_top_k: int = 4

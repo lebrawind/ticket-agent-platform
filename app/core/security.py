@@ -1,13 +1,31 @@
 from __future__ import annotations
 
-import base64
 import hashlib
 import hmac
-import json
+import logging
 import secrets
 import time
 
+import jwt
+
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
+
+ALGORITHM = "HS256"
+_EPHEMERAL_SECRET = secrets.token_urlsafe(48)
+_warned = False
+
+
+def _secret() -> str:
+    """Signing key: AUTH_SECRET if configured, otherwise a random per-process key."""
+    global _warned
+    if settings.auth_secret:
+        return settings.auth_secret
+    if not _warned:
+        logger.warning("[auth] AUTH_SECRET 未配置，使用进程内随机密钥：重启后已签发的 token 全部失效")
+        _warned = True
+    return _EPHEMERAL_SECRET
 
 
 def hash_password(password: str, salt_hex: str | None = None) -> str:
@@ -25,32 +43,21 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(expected, stored)
 
 
-def _b64url(data: bytes) -> str:
-    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
-
-
-def _b64url_decode(text: str) -> bytes:
-    padding = "=" * (-len(text) % 4)
-    return base64.urlsafe_b64decode(text + padding)
-
-
 def create_token(payload: dict) -> str:
-    body = {**payload, "exp": int(time.time()) + settings.token_ttl_seconds}
-    raw = json.dumps(body, ensure_ascii=False).encode()
-    signature = hmac.new(settings.auth_secret.encode(), raw, hashlib.sha256).digest()
-    return f"{_b64url(raw)}.{_b64url(signature)}"
+    """Issue a standard JWT (HS256) carrying sub/role plus iat/exp."""
+    now = int(time.time())
+    body = {**payload, "iat": now, "exp": now + settings.token_ttl_seconds}
+    return jwt.encode(body, _secret(), algorithm=ALGORITHM)
 
 
 def verify_token(token: str) -> dict | None:
+    """Return the claims, or None if the signature, algorithm or expiry check fails."""
     try:
-        raw_part, signature_part = token.split(".")
-        raw = _b64url_decode(raw_part)
-        expected = hmac.new(settings.auth_secret.encode(), raw, hashlib.sha256).digest()
-        if not hmac.compare_digest(expected, _b64url_decode(signature_part)):
-            return None
-        payload = json.loads(raw)
-        if payload.get("exp", 0) < int(time.time()):
-            return None
-        return payload
-    except Exception:
+        return jwt.decode(
+            token,
+            _secret(),
+            algorithms=[ALGORITHM],  # pinned: rejects alg=none and algorithm confusion
+            options={"require": ["exp", "sub"]},
+        )
+    except jwt.PyJWTError:
         return None

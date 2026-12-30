@@ -27,7 +27,7 @@ class Decision(BaseModel):
     need_human: bool = Field(default=False, alias="needHuman")
 
     @classmethod
-    def untrusted(cls, why: str) -> "Decision":
+    def untrusted(cls, why: str) -> Decision:
         return cls(
             eligible=False,
             action="REJECT",

@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
 
+from app.api.deps import get_current_user
 from app.core.config import settings
 from app.integrations.ticketing_client import HttpTicketingClient
 from app.services.task_service import TaskService
 
-router = APIRouter(prefix="/api/v1")
+router = APIRouter(prefix="/api/v1", dependencies=[Depends(get_current_user)])
 
 
 def get_task_service(request: Request) -> TaskService:

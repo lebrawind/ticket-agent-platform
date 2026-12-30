@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 from langgraph.types import interrupt
 
+from app.agent import policy
 from app.agent.decision import Decision, parse_decision
+from app.agent.policy import evaluate_risk
+from app.agent.sanitize import detect_injection
 from app.agent.state import AgentState
+from app.observability.metrics import GUARD_FLAGS, METER, TASKS_FINISHED
 
 Collector = Callable[[AgentState], dict[str, Any]]
 Decider = Callable[[AgentState], Decision | dict[str, Any] | str]
@@ -20,7 +25,7 @@ class AgentDeps:
     executor: Executor
 
     @classmethod
-    def default(cls) -> "AgentDeps":
+    def default(cls) -> AgentDeps:
         return cls(
             collector=default_collector,
             decider=default_decider,
@@ -28,13 +33,26 @@ class AgentDeps:
         )
 
 
+FAKE_QUOTE = {
+    "booking_amount": 100.0,
+    "hours_until_start": 72,
+    "fee_rate": 0.0,
+    "fee_amount": 0.0,
+    "refund_amount": 100.0,
+    "refundable": True,
+    "refund_reason": "",
+    "reschedulable": True,
+    "reschedule_reason": "",
+}
+
+
 def default_collector(state: AgentState) -> dict[str, Any]:
-    """Deterministic stand-in for the Week-2 LLM tool loop."""
+    """Deterministic stand-in for the LLM tool loop (AGENT_MODE=fake)."""
     return {
         "collected": {
-            "booking_id": state.get("booking_id"),
-            "booking_status": "PAID",
-            "policy": "退改签规则已查询（fake）",
+            "booking": {"booking_id": state.get("booking_id"), "status": "PAID", "amount": 100.0},
+            "quote": dict(FAKE_QUOTE),
+            "policies": [{"doc_id": "fake", "title": "退改签规则（fake）", "content": "退改签规则已查询（fake）"}],
         },
         "tool_stats": {"steps": 2, "errors": 0, "blocked": 0},
     }
@@ -74,62 +92,74 @@ def default_executor(state: AgentState) -> dict[str, Any]:
     return {"execution_result": {"status": "ok", "message": "fake execution succeeded"}}
 
 
-def evaluate_risk(decision: Decision, request_type: str) -> str | None:
-    """Two independent trigger sources: Agent self-report and rule gate."""
-    if decision.need_human:
-        return "Agent 自行判定需人工：" + decision.reason
-    if decision.confidence < 0.8:
-        return f"Agent 置信度不足({decision.confidence})"
-    if decision.action == "REJECT":
-        return None
-    if request_type in {"REFUND", "CANCEL"}:
-        return "退款/取消直接动账"
-    if decision.refund_amount > 500:
-        return "退款金额超过阈值 500"
-    return None
-
-
 def make_nodes(deps: AgentDeps) -> dict[str, Callable[[AgentState], dict[str, Any]]]:
     def intake(state: AgentState) -> dict[str, Any]:
+        flags = ["REASON_INJECTION_SUSPECTED"] if detect_injection(state.get("reason", "")) else []
         return {
             "trace_id": state.get("trace_id") or "local-trace",
             "tool_stats": state.get("tool_stats") or {},
+            "flags": flags,
         }
 
     def collect(state: AgentState) -> dict[str, Any]:
-        return deps.collector(state)
+        result = deps.collector(state)
+        collected = result.get("collected") or {}
+        return {**result, "quote": collected.get("quote")}
 
     def decide(state: AgentState) -> dict[str, Any]:
         raw = deps.decider(state)
         if isinstance(raw, Decision):
-            decision = raw
+            proposal = raw
         elif isinstance(raw, str):
-            decision = parse_decision(raw)
+            proposal = parse_decision(raw)
         else:
-            decision = Decision.model_validate(raw)
-        return {"decision": decision.to_dict()}
+            proposal = Decision.model_validate(raw)
+        # The model proposes; policy decides what the system may actually do.
+        decision, new_flags = policy.enforce(
+            proposal,
+            state.get("request_type", ""),
+            state.get("quote"),
+            state.get("target_session_id"),
+        )
+        flags = list(dict.fromkeys([*(state.get("flags") or []), *new_flags]))
+        for flag in new_flags:
+            GUARD_FLAGS.labels(flag).inc()
+        return {
+            "model_decision": proposal.to_dict(),
+            "decision": decision.to_dict(),
+            "flags": flags,
+            "llm_usage": METER.pop(state.get("task_id", "")),
+        }
 
     def risk_gate(state: AgentState) -> dict[str, Any]:
         decision = Decision.model_validate(state["decision"])
-        return {"risk_reason": evaluate_risk(decision, state.get("request_type", ""))}
+        return {
+            "risk_reason": evaluate_risk(decision, state.get("request_type", ""), state.get("flags") or [])
+        }
 
     def human_approval(state: AgentState) -> dict[str, Any]:
         payload = {
             "task_id": state.get("task_id"),
             "decision": state.get("decision"),
             "risk_reason": state.get("risk_reason"),
+            "flags": state.get("flags") or [],
         }
         resume = interrupt(payload)
         if not isinstance(resume, dict):
             return {"approval_status": "REJECT", "error": "invalid resume payload"}
 
         action = resume.get("action", "REJECT")
-        if action not in {"APPROVE", "REJECT", "MODIFY"}:
+        if action not in {"APPROVE", "REJECT", "MODIFY", "EXPIRED"}:
             action = "REJECT"
-        override = resume.get("decision") if action == "MODIFY" else None
+        override = None
         if action == "MODIFY":
             try:
-                override = Decision.model_validate(override).to_dict()
+                override = policy.validate_override(
+                    resume.get("decision") or {},
+                    state.get("request_type", ""),
+                    state.get("quote"),
+                    state.get("target_session_id"),
+                ).to_dict()
             except Exception:
                 return {"approval_status": "REJECT", "error": "invalid approval override"}
         return {
@@ -144,6 +174,9 @@ def make_nodes(deps: AgentDeps) -> dict[str, Callable[[AgentState], dict[str, An
         decision = Decision.model_validate(state.get("approval_override") or state["decision"])
         if decision.action == "REJECT":
             return {"execution_result": {"status": "skipped"}}
+        # Last line of defence: money never moves without a recorded human approval.
+        if decision.action in policy.REFUND_ACTIONS and state.get("approval_status") not in {"APPROVE", "MODIFY"}:
+            return {"execution_result": {"status": "blocked", "message": "退款未经人工审批，拒绝执行"}}
         result = deps.executor({**state, "decision": decision.to_dict()})
         if "execution_result" in result:
             return {"execution_result": result["execution_result"]}
@@ -159,6 +192,7 @@ def make_nodes(deps: AgentDeps) -> dict[str, Callable[[AgentState], dict[str, An
             final_status = "DONE"
         else:
             final_status = "MANUAL"
+        TASKS_FINISHED.labels(final_status).inc()
         return {"final_status": final_status}
 
     return {
